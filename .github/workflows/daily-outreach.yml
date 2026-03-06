@@ -1,0 +1,75 @@
+name: Daily AI Email Outreach
+
+on:
+  schedule:
+    # Runs at 9:00 AM EST (14:00 UTC) Monday to Friday
+    - cron: '0 14 * * 1-5'
+  workflow_dispatch:  # Allow manual trigger from GitHub
+
+jobs:
+  send-emails:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          
+      - name: Install dependencies
+        run: npm ci
+        
+      - name: Create data directory
+        run: mkdir -p data
+        
+      - name: Restore sequence data from cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/ai-sequences.json
+            data/ai-email-log.json
+            data/conversations.json
+          key: ai-sequences-${{ github.run_number }}
+          restore-keys: |
+            ai-sequences-
+        
+      - name: Run AI Email Outreach
+        env:
+          OPENAI_API_KEY2: ${{ secrets.OPENAI_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          APIFY_API_KEY: ${{ secrets.APIFY_API_KEY }}
+          APIFY_DATASET_ID: ${{ secrets.APIFY_DATASET_ID }}
+        run: npx tsx scripts/aiEmailOutreach.ts
+        
+      - name: Upload sequence data as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-sequences-${{ github.run_number }}
+          path: |
+            data/ai-sequences.json
+            data/ai-email-log.json
+            data/conversations.json
+          retention-days: 90
+          
+      - name: Save sequence data to cache
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/ai-sequences.json
+            data/ai-email-log.json
+            data/conversations.json
+          key: ai-sequences-${{ github.run_number }}
+      
+      - name: Commit updated data
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data/
+          git diff --staged --quiet || git commit -m "chore: Update AI email sequences [skip ci]"
+          git push || echo "No changes to push"

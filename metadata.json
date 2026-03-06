@@ -1,0 +1,8 @@
+{
+  "name": "EliteLeads - Crecimiento Exponencial para Contratistas",
+  "description": "Una plataforma premium de generación de leads diseñada específicamente para empresas de roofing, construcción y piscinas. Incluye un asesor de estrategia inteligente impulsado por IA.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
